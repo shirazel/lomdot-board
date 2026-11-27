@@ -6,6 +6,7 @@
 <title>לוח שיתופי | לומדות</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap');
 
 :root {
   --lm-blue: #0181C9; --lm-blue-deep: #0B4F7C; --lm-yellow: #E5E633;
@@ -123,10 +124,21 @@ textarea { min-height: 110px; resize: vertical; }
 #viewer img { display: block; max-width: 100%; max-height: calc(100vh - 100px); margin: 0 auto; border-radius: var(--lm-radius); }
 #viewer .x { color: #fff; position: absolute; top: 0; left: 0; font-size: 36px; background: rgba(11,79,124,.8); }
 [hidden] { display: none !important; }
-/* לוח אישי (גיליון עם כמה לוחות): צבעים ניטרליים, בלי לומדות */
-body.plain { --lm-teal: #F4F3EF; --lm-teal-soft: #ECEAE4; --lm-orange: #E4572E; --lm-blue: #3B6E8F; --lm-blue-deep: #2B3A4A; --lm-yellow: #F2C14E; }
-body.plain .lm-btn:not(.lm-btn--ghost) { color: #fff; }
-body.plain .lm-btn:not(.lm-btn--ghost):hover { background: #EF6A43; }
+/* לוח אישי בסגנון פדלט: טפט פסטלי, כרטיסים צבעוניים מעוגלים, פונט היבו */
+body.plain { --lm-font: 'Heebo', 'Assistant', sans-serif; --lm-teal: #FFE8F0; --lm-teal-soft: #F3EDFB; --lm-orange: #FF5C8A; --lm-blue: #8FB3FF; --lm-blue-deep: #2A2340; --lm-yellow: #FFE27A; --lm-ink: #2A2340; --lm-body: #3D3557;
+  background-image: radial-gradient(rgba(255,255,255,.75) 2px, transparent 2.5px), linear-gradient(135deg, #FFE8F0, #E6F0FF); background-size: 22px 22px, 100% 100%; background-attachment: fixed; }
+body.plain .lm-btn { border-radius: 999px; }
+body.plain .lm-btn:not(.lm-btn--ghost) { color: #fff; box-shadow: 0 4px 0 #D93D6C; }
+body.plain .lm-btn:not(.lm-btn--ghost):hover { background: #FF6F98; }
+body.plain .lm-btn--ghost { border-color: transparent; background: rgba(255,255,255,.85); color: #2A2340; }
+body.plain .top { background: rgba(255,255,255,.85); }
+body.plain .note { border-radius: 20px; border-top: 0; background: #FFD6E0; box-shadow: 0 6px 16px rgba(42,35,64,.10); }
+body.plain .note[data-c="1"] { background: #FFF1B8; }
+body.plain .note[data-c="2"] { background: #C9F2E1; }
+body.plain .note[data-c="3"] { background: #D7E3FF; }
+body.plain .note[data-c="4"] { background: #E9D8FF; }
+body.plain .note:hover { transform: translateY(-3px) rotate(-.4deg); }
+body.plain .chip { border-color: transparent; background: rgba(255,255,255,.85); }
 .msg { font-size: 20px; max-width: 640px; margin-top: 16px; }
 
 @media (max-width: 640px) {
