@@ -472,14 +472,11 @@ async function showBoard() {
     const data = await r.json();
     if (!data || !data.ok) throw new Error('bad');
     if (typeof data.autoApprove === 'boolean') AUTO_APPROVE = data.autoApprove;
-    if (Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
+    if (data.personal === true || Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
       PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
       document.body.classList.add('plain');
-      $('homeLink').href = location.origin + location.pathname.replace(/index\.html$/, '') + 'home.html?' + KEY; $('homeLink').hidden = false;
       if (data.title) { TITLE = data.title; $('boardTitle').textContent = TITLE; $('brandName').textContent = TITLE; document.title = TITLE; }
       if (Array.isArray(data.categories)) { CATEGORIES = data.categories; activeCat = 'הכול'; fillCats(); renderFilters(); }
-      setupBoards(data.boards);
-      $('logoBtn').hidden = false;
       if (data.logo && safeImg(data.logo)) showOwnLogo(safeImg(data.logo));
     } else if (!PLAIN) $('brandLogo').hidden = false;
     if (typeof data.autoApproveComments === 'boolean') AUTO_APPROVE_COMMENTS = data.autoApproveComments;

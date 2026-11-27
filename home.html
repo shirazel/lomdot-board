@@ -140,6 +140,7 @@ const ALIASES = { yael: 'AKfycbyRYbtDe6flUXgBN0sJsUjOvNI4pqNe-asaWUmFgDLscYmFztJ
 const U = ALIASES[params.get('u')] ? params.get('u') : '';
 const SID = (params.get('s') || ALIASES[U] || '').trim();
 const KEY = U ? 'u=' + U : 's=' + SID;
+const OWNER = (params.get('k') || '').trim();   // סוד הניהול, לא נכנס לקישורי הלוחות
 const VALID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
 const SCRIPT_URL = VALID ? 'https://script.google.com/macros/s/' + SID + '/exec' : '';
 const BOARD_PAGE = location.origin + location.pathname.replace(/home\.html$/, '');
@@ -149,7 +150,7 @@ function boardLink(slug) { return BOARD_PAGE + '?' + KEY + (slug ? '&b=' + encod
 function slugify(v) { return String(v || '').toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
 function parseCats(v) { return [...new Set(String(v || '').split(/[,،]/).map(x => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 8); }
 function post(payload) {
-  return fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+  return fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: OWNER }, payload)) });
 }
 function safeImg(u) {
   try { const x = new URL(u); if (x.protocol === 'https:' && /(^|\.)(drive\.google\.com|googleusercontent\.com)$/.test(x.hostname)) return x.href; } catch (e) {}
@@ -252,9 +253,10 @@ async function deleteBoard(x) {
 
 async function load() {
   try {
-    const r = await fetch(SCRIPT_URL + '?t=' + Date.now());
+    const r = await fetch(SCRIPT_URL + '?t=' + Date.now() + '&k=' + encodeURIComponent(OWNER));
     const d = await r.json();
     if (!d || !d.ok) throw new Error('bad');
+    if (d.personal === true && !Array.isArray(d.boards)) { $('status').textContent = 'הקישור הזה לא פותח את דף הניהול. צריך את הקישור המלא, עם k= בסופו.'; $('newForm').hidden = true; return; }
     if (!Array.isArray(d.boards) || (d.boards.length && typeof d.boards[0] === 'string')) { $('status').textContent = 'הגיליון הזה עוד לא עם הקוד החדש. צריך להדביק את הקוד המעודכן ולפרסם גרסה חדשה.'; return; }
     if (d.siteName) { $('siteName').textContent = d.siteName; document.title = d.siteName; }
     if (d.logo && safeImg(d.logo)) showLogo(safeImg(d.logo));
