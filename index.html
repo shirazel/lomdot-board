@@ -123,6 +123,10 @@ textarea { min-height: 110px; resize: vertical; }
 #viewer img { display: block; max-width: 100%; max-height: calc(100vh - 100px); margin: 0 auto; border-radius: var(--lm-radius); }
 #viewer .x { color: #fff; position: absolute; top: 0; left: 0; font-size: 36px; background: rgba(11,79,124,.8); }
 [hidden] { display: none !important; }
+/* לוח אישי (גיליון עם כמה לוחות): צבעים ניטרליים, בלי לומדות */
+body.plain { --lm-teal: #F4F3EF; --lm-teal-soft: #ECEAE4; --lm-orange: #E4572E; --lm-blue: #3B6E8F; --lm-blue-deep: #2B3A4A; --lm-yellow: #F2C14E; }
+body.plain .lm-btn:not(.lm-btn--ghost) { color: #fff; }
+body.plain .lm-btn:not(.lm-btn--ghost):hover { background: #EF6A43; }
 .msg { font-size: 20px; max-width: 640px; margin-top: 16px; }
 
 @media (max-width: 640px) {
@@ -194,6 +198,7 @@ textarea { min-height: 110px; resize: vertical; }
     <div class="tools">
       <button class="lm-btn lm-btn--ghost" id="copyLink" type="button">העתקת קישור ללוח</button>
       <select id="boardPick" aria-label="מעבר ללוח אחר" hidden></select>
+      <a class="lm-btn lm-btn--ghost" id="homeLink" href="#" hidden>כל הלוחות</a>
       <button class="lm-btn lm-btn--ghost" id="newBoardBtn" type="button" hidden>+ לוח חדש</button>
       <label class="lm-btn lm-btn--ghost" id="logoBtn" hidden>החלפת לוגו<input type="file" id="logoFile" accept="image/*" hidden></label>
     </div>
@@ -463,6 +468,8 @@ async function showBoard() {
     if (typeof data.autoApprove === 'boolean') AUTO_APPROVE = data.autoApprove;
     if (Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
       PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
+      document.body.classList.add('plain');
+      $('homeLink').href = location.origin + location.pathname.replace(/index\.html$/, '') + 'home.html?s=' + SID; $('homeLink').hidden = false;
       setupBoards(data.boards);
       $('logoBtn').hidden = false;
       if (data.logo && safeImg(data.logo)) showOwnLogo(safeImg(data.logo));
@@ -563,7 +570,6 @@ function setupBoards(list) {
     pick.appendChild(o);
   });
   pick.hidden = names.length < 2;
-  $('newBoardBtn').hidden = false;
 }
 $('boardPick').addEventListener('change', e => {
   const n = e.target.value;
