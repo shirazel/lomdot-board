@@ -284,7 +284,11 @@ let AUTO_APPROVE_COMMENTS = false;
 let CATEGORIES = ['רעיון', 'פוסטר', 'שאלה', 'טיפ', 'אחר'];   // חייב להתאים ל-Code.gs
 const LIMITS = { maxDim: 1200, maxBytes: 1400000 };
 const params = new URLSearchParams(location.search);
-const SID = (params.get('s') || '').trim();
+// כינויים קצרים לגיליונות, כדי שהקישור יהיה קצר: ?u=yael במקום ?s=<כתובת ארוכה>
+const ALIASES = { yael: 'AKfycbyRYbtDe6flUXgBN0sJsUjOvNI4pqNe-asaWUmFgDLscYmFztJDJgA36pjt7_t_0mhZ' };
+const U = ALIASES[params.get('u')] ? params.get('u') : '';
+const SID = (params.get('s') || ALIASES[U] || '').trim();
+const KEY = U ? 'u=' + U : 's=' + SID;
 let TITLE = (params.get('t') || '').trim().slice(0, 40) || 'הלוח שלנו';
 const VALID_SID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
 let PLAIN = params.get('n') === '1';                        // בלי לוגו ובלי שם לומדות
@@ -471,7 +475,7 @@ async function showBoard() {
     if (Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
       PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
       document.body.classList.add('plain');
-      $('homeLink').href = location.origin + location.pathname.replace(/index\.html$/, '') + 'home.html?s=' + SID; $('homeLink').hidden = false;
+      $('homeLink').href = location.origin + location.pathname.replace(/index\.html$/, '') + 'home.html?' + KEY; $('homeLink').hidden = false;
       if (data.title) { TITLE = data.title; $('boardTitle').textContent = TITLE; $('brandName').textContent = TITLE; document.title = TITLE; }
       if (Array.isArray(data.categories)) { CATEGORIES = data.categories; activeCat = 'הכול'; fillCats(); renderFilters(); }
       setupBoards(data.boards);
@@ -546,7 +550,7 @@ form.addEventListener('submit', async e => {
 });
 // ===== כמה לוחות בגיליון אחד (רק בקישור בלי לוגו, ורק עם קוד שמחזיר רשימת לוחות) =====
 function boardLink(slug) {
-  return location.origin + location.pathname + '?s=' + SID + (slug ? '&b=' + encodeURIComponent(slug) : '');
+  return location.origin + location.pathname + '?' + KEY + (slug ? '&b=' + encodeURIComponent(slug) : '');
 }
 function showOwnLogo(src) {
   let im = $('ownLogo');

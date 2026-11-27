@@ -135,13 +135,17 @@ input[type=text]:focus { border-color: var(--accent); background: #fff; }
 <script>
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const SID = (params.get('s') || '').trim();
+// כינויים קצרים לגיליונות, כדי שהקישור יהיה קצר: ?u=yael במקום ?s=<כתובת ארוכה>
+const ALIASES = { yael: 'AKfycbyRYbtDe6flUXgBN0sJsUjOvNI4pqNe-asaWUmFgDLscYmFztJDJgA36pjt7_t_0mhZ' };
+const U = ALIASES[params.get('u')] ? params.get('u') : '';
+const SID = (params.get('s') || ALIASES[U] || '').trim();
+const KEY = U ? 'u=' + U : 's=' + SID;
 const VALID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
 const SCRIPT_URL = VALID ? 'https://script.google.com/macros/s/' + SID + '/exec' : '';
 const BOARD_PAGE = location.origin + location.pathname.replace(/home\.html$/, '');
 let boards = [];
 
-function boardLink(slug) { return BOARD_PAGE + '?s=' + SID + (slug ? '&b=' + encodeURIComponent(slug) : ''); }
+function boardLink(slug) { return BOARD_PAGE + '?' + KEY + (slug ? '&b=' + encodeURIComponent(slug) : ''); }
 function slugify(v) { return String(v || '').toLowerCase().trim().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 30); }
 function parseCats(v) { return [...new Set(String(v || '').split(/[,،]/).map(x => x.trim().slice(0, 20)).filter(Boolean))].slice(0, 8); }
 function post(payload) {
