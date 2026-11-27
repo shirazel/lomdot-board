@@ -178,7 +178,6 @@ function render() {
     const th = document.createElement('div'); th.className = 'thumb'; th.setAttribute('aria-hidden', 'true'); th.textContent = x.title.charAt(0);
     const info = document.createElement('div'); info.className = 'info';
     const b = document.createElement('b'); b.textContent = x.title;
-    const sl = document.createElement('div'); sl.className = 'slug'; sl.textContent = x.slug ? 'b=' + x.slug : 'הלוח הראשי';
     const cats = document.createElement('div'); cats.className = 'cats';
     (x.categories || []).forEach(c => { const sp = document.createElement('span'); sp.textContent = c; cats.appendChild(sp); });
     const acts = document.createElement('div'); acts.className = 'acts';
@@ -224,7 +223,7 @@ function render() {
       });
       acts.append(del);
     }
-    info.append(b, sl);
+    info.append(b);
     if ((x.categories || []).length) info.append(cats);
     info.append(acts, form);
     t.append(th, info); g.appendChild(t);
