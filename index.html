@@ -211,18 +211,8 @@ body.plain .chip { border-color: transparent; background: rgba(255,255,255,.85);
       <button class="lm-btn lm-btn--ghost" id="copyLink" type="button">העתקת קישור ללוח</button>
       <select id="boardPick" aria-label="מעבר ללוח אחר" hidden></select>
       <a class="lm-btn lm-btn--ghost" id="homeLink" href="#" hidden>כל הלוחות</a>
-      <button class="lm-btn lm-btn--ghost" id="newBoardBtn" type="button" hidden>+ לוח חדש</button>
       <label class="lm-btn lm-btn--ghost" id="logoBtn" hidden>החלפת לוגו<input type="file" id="logoFile" accept="image/*" hidden></label>
     </div>
-    <form id="newBoardForm" class="card" hidden novalidate autocomplete="off">
-      <div class="f">
-        <label for="nbName">שם הלוח החדש</label>
-        <input type="text" id="nbName" maxlength="30" placeholder="למשל: ציורים">
-      </div>
-      <p class="err" id="nbErr" role="alert"></p>
-      <button class="lm-btn" type="submit">פתיחת הלוח</button>
-      <p class="status">הלוח נשמר בגיליון כשמוסיפים אליו את הכרטיסייה הראשונה.</p>
-    </form>
     <div class="filters" id="filters" role="group" aria-label="סינון לפי קטגוריה"></div>
     <p class="status" id="status" aria-live="polite"></p>
     <div id="board" class="masonry"></div>
@@ -254,7 +244,7 @@ body.plain .chip { border-color: transparent; background: rgba(255,255,255,.85);
         <button type="button" class="lm-btn lm-btn--ghost" id="clearImg">הסרת התמונה</button>
       </div>
     </div>
-    <div class="f">
+    <div class="f" id="fCatBox">
       <label for="fCat">קטגוריה</label>
       <select id="fCat"></select>
     </div>
@@ -291,11 +281,11 @@ body.plain .chip { border-color: transparent; background: rgba(255,255,255,.85);
    קישור ללוח נראה כך:  ?s=מזהה-הפריסה&t=שם-הלוח */
 let AUTO_APPROVE = false;            // מתעדכן מהגיליון אם הקוד שולח autoApprove
 let AUTO_APPROVE_COMMENTS = false;
-const CATEGORIES = ['רעיון', 'פוסטר', 'שאלה', 'טיפ', 'אחר'];   // חייב להתאים ל-Code.gs
+let CATEGORIES = ['רעיון', 'פוסטר', 'שאלה', 'טיפ', 'אחר'];   // חייב להתאים ל-Code.gs
 const LIMITS = { maxDim: 1200, maxBytes: 1400000 };
 const params = new URLSearchParams(location.search);
 const SID = (params.get('s') || '').trim();
-const TITLE = (params.get('t') || '').trim().slice(0, 40) || 'הלוח שלנו';
+let TITLE = (params.get('t') || '').trim().slice(0, 40) || 'הלוח שלנו';
 const VALID_SID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
 let PLAIN = params.get('n') === '1';                        // בלי לוגו ובלי שם לומדות
 const BOARD = (params.get('b') || '').trim().slice(0, 30);   // לשונית בגיליון. ריק = הלוח הראשי
@@ -338,7 +328,7 @@ function showConnect() {
 let posts = [], local = [], activeCat = 'הכול';
 
 function renderFilters() {
-  const box = $('filters'); box.textContent = '';
+  const box = $('filters'); box.textContent = ''; box.hidden = !CATEGORIES.length;
   ['הכול', ...CATEGORIES].forEach(c => {
     const b = el('button', 'chip', c); b.type = 'button'; b.setAttribute('aria-pressed', String(c === activeCat));
     b.addEventListener('click', () => { activeCat = c; renderFilters(); renderBoard(); });
@@ -350,7 +340,7 @@ function renderBoard() {
   const list = activeCat === 'הכול' ? all : all.filter(p => p.category === activeCat);
   const board = $('board'); board.textContent = ''; board.className = 'masonry';
   list.forEach(p => {
-    const card = el('article', 'note' + (p.pending ? ' pending' : '')); card.dataset.c = Math.max(0, CATEGORIES.indexOf(p.category));
+    const card = el('article', 'note' + (p.pending ? ' pending' : '')); card.dataset.c = CATEGORIES.length ? Math.max(0, CATEGORIES.indexOf(p.category)) : (all.indexOf(p) % 5);
     const img = safeImg(p.image);
     if (img) {
       const b = el('button', 'img'); b.type = 'button'; b.setAttribute('aria-label', 'הגדלת התמונה: ' + p.title);
@@ -482,6 +472,8 @@ async function showBoard() {
       PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
       document.body.classList.add('plain');
       $('homeLink').href = location.origin + location.pathname.replace(/index\.html$/, '') + 'home.html?s=' + SID; $('homeLink').hidden = false;
+      if (data.title) { TITLE = data.title; $('boardTitle').textContent = TITLE; $('brandName').textContent = TITLE; document.title = TITLE; }
+      if (Array.isArray(data.categories)) { CATEGORIES = data.categories; activeCat = 'הכול'; fillCats(); renderFilters(); }
       setupBoards(data.boards);
       $('logoBtn').hidden = false;
       if (data.logo && safeImg(data.logo)) showOwnLogo(safeImg(data.logo));
@@ -540,7 +532,7 @@ form.addEventListener('submit', async e => {
   if (!name) { err.textContent = 'חסר שם.'; $('fName').focus(); return; }
   if (!$('fConsent').checked) { err.textContent = 'כדי לשלוח צריך לסמן הסכמה להצגה בלוח.'; return; }
   if ($('fWebsite').value) { dlg.close(); return; }   // מלכודת ספאם
-  const entry = { date: new Date().toISOString().slice(0, 10), name, title, text, image: imageData, category: $('fCat').value, pending: !AUTO_APPROVE };
+  const entry = { date: new Date().toISOString().slice(0, 10), name, title, text, image: imageData, category: CATEGORIES.length ? $('fCat').value : '', pending: !AUTO_APPROVE };
   const btn = $('sendBtn'); btn.disabled = true; btn.textContent = 'שולחים...';
   try {
     // no-cors: הדפדפן לא מאפשר לקרוא את התשובה, לכן הכרטיסייה מוצגת מיד
@@ -553,8 +545,8 @@ form.addEventListener('submit', async e => {
   finally { btn.disabled = false; btn.textContent = 'שליחה ללוח'; }
 });
 // ===== כמה לוחות בגיליון אחד (רק בקישור בלי לוגו, ורק עם קוד שמחזיר רשימת לוחות) =====
-function boardLink(name) {
-  return location.origin + location.pathname + '?s=' + SID + '&t=' + encodeURIComponent(name) + '&b=' + encodeURIComponent(name) + '&n=1';
+function boardLink(slug) {
+  return location.origin + location.pathname + '?s=' + SID + (slug ? '&b=' + encodeURIComponent(slug) : '');
 }
 function showOwnLogo(src) {
   let im = $('ownLogo');
@@ -573,30 +565,16 @@ $('logoFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 function setupBoards(list) {
-  const pick = $('boardPick'), cur = BOARD || 'פוסטים';
+  const pick = $('boardPick');
   pick.textContent = '';
-  const names = list.includes(cur) ? list : list.concat(cur);
-  names.forEach(n => {
+  list.map(x => typeof x === 'string' ? { slug: x === 'פוסטים' ? '' : x, title: x } : x).forEach(x => {
     const o = document.createElement('option');
-    o.value = n; o.textContent = n === 'פוסטים' ? 'הלוח הראשי' : n; o.selected = n === cur;
+    o.value = x.slug; o.textContent = x.title; o.selected = x.slug === BOARD;
     pick.appendChild(o);
   });
-  pick.hidden = names.length < 2;
+  pick.hidden = list.length < 2;
 }
-$('boardPick').addEventListener('change', e => {
-  const n = e.target.value;
-  location.href = n === 'פוסטים'
-    ? location.origin + location.pathname + '?s=' + SID + '&n=1'
-    : boardLink(n);
-});
-$('newBoardBtn').addEventListener('click', () => { const f = $('newBoardForm'); f.hidden = !f.hidden; if (!f.hidden) $('nbName').focus(); });
-$('newBoardForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const n = $('nbName').value.replace(/[^֐-׿A-Za-z0-9 _\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
-  if (!n) { $('nbErr').textContent = 'כתבו שם ללוח, באותיות או במספרים.'; return; }
-  if (n === 'תגובות') { $('nbErr').textContent = 'השם הזה תפוס. בחרו שם אחר.'; return; }
-  location.href = boardLink(n);
-});
+$('boardPick').addEventListener('change', e => { location.href = boardLink(e.target.value); });
 
 $('copyLink').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(location.href); $('status').textContent = 'הקישור ללוח הועתק.'; }
@@ -604,7 +582,12 @@ $('copyLink').addEventListener('click', async () => {
 });
 
 /* ===== הפעלה ===== */
-CATEGORIES.forEach(c => { const o = document.createElement('option'); o.value = o.textContent = c; $('fCat').appendChild(o); });
+function fillCats() {
+  $('fCat').textContent = '';
+  CATEGORIES.forEach(c => { const o = document.createElement('option'); o.value = o.textContent = c; $('fCat').appendChild(o); });
+  $('fCatBox').hidden = !CATEGORIES.length;
+}
+fillCats();
 VALID_SID ? showBoard() : showConnect();
 </script>
 </body>
