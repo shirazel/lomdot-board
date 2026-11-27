@@ -195,6 +195,7 @@ textarea { min-height: 110px; resize: vertical; }
       <button class="lm-btn lm-btn--ghost" id="copyLink" type="button">העתקת קישור ללוח</button>
       <select id="boardPick" aria-label="מעבר ללוח אחר" hidden></select>
       <button class="lm-btn lm-btn--ghost" id="newBoardBtn" type="button" hidden>+ לוח חדש</button>
+      <label class="lm-btn lm-btn--ghost" id="logoBtn" hidden>החלפת לוגו<input type="file" id="logoFile" accept="image/*" hidden></label>
     </div>
     <form id="newBoardForm" class="card" hidden novalidate autocomplete="off">
       <div class="f">
@@ -463,6 +464,8 @@ async function showBoard() {
     if (Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
       PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
       setupBoards(data.boards);
+      $('logoBtn').hidden = false;
+      if (data.logo && safeImg(data.logo)) showOwnLogo(safeImg(data.logo));
     } else if (!PLAIN) $('brandLogo').hidden = false;
     if (typeof data.autoApproveComments === 'boolean') AUTO_APPROVE_COMMENTS = data.autoApproveComments;
     posts = (data.posts || []).filter(p => p && typeof p.title === 'string');
@@ -534,6 +537,22 @@ form.addEventListener('submit', async e => {
 function boardLink(name) {
   return location.origin + location.pathname + '?s=' + SID + '&t=' + encodeURIComponent(name) + '&b=' + encodeURIComponent(name) + '&n=1';
 }
+function showOwnLogo(src) {
+  let im = $('ownLogo');
+  if (!im) { im = document.createElement('img'); im.id = 'ownLogo'; im.alt = 'לוגו'; $('brandName').before(im); }
+  im.src = src;
+}
+$('logoFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('status').textContent = 'מעלים את הלוגו...';
+  try {
+    const data = await compressImage(f);
+    showOwnLogo(data);
+    await sendAction({ action: 'logo', imageBase64: data });
+    $('status').textContent = 'הלוגו נשמר. הוא יופיע בכל הלוחות שלך.';
+  } catch (x) { $('status').textContent = 'לא הצלחנו להעלות את התמונה. נסו תמונה אחרת.'; }
+  e.target.value = '';
+});
 function setupBoards(list) {
   const pick = $('boardPick'), cur = BOARD || 'פוסטים';
   pick.textContent = '';
