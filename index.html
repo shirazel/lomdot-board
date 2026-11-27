@@ -172,10 +172,6 @@ textarea { min-height: 110px; resize: vertical; }
         <label for="cTitle">שם הלוח <small>(אופציונלי)</small></label>
         <input type="text" id="cTitle" maxlength="40" placeholder="למשל: כיתה ג">
       </div>
-      <div class="f">
-        <label><input type="checkbox" id="cPlain"> בלי הלוגו של לומדות</label>
-        <label><input type="checkbox" id="cNew"> לוח נוסף באותו גיליון <small>(נוצרת לשונית חדשה בשם הלוח. צריך את גרסת הקוד שתומכת בכמה לוחות)</small></label>
-      </div>
       <p class="err" id="cErr" role="alert"></p>
       <button class="lm-btn" type="submit">יצירת קישור</button>
       <div id="cResult" hidden>
@@ -197,7 +193,18 @@ textarea { min-height: 110px; resize: vertical; }
     </div>
     <div class="tools">
       <button class="lm-btn lm-btn--ghost" id="copyLink" type="button">העתקת קישור ללוח</button>
+      <select id="boardPick" aria-label="מעבר ללוח אחר" hidden></select>
+      <button class="lm-btn lm-btn--ghost" id="newBoardBtn" type="button" hidden>+ לוח חדש</button>
     </div>
+    <form id="newBoardForm" class="card" hidden novalidate autocomplete="off">
+      <div class="f">
+        <label for="nbName">שם הלוח החדש</label>
+        <input type="text" id="nbName" maxlength="30" placeholder="למשל: ציורים">
+      </div>
+      <p class="err" id="nbErr" role="alert"></p>
+      <button class="lm-btn" type="submit">פתיחת הלוח</button>
+      <p class="status">הלוח נשמר בגיליון כשמוסיפים אליו את הכרטיסייה הראשונה.</p>
+    </form>
     <div class="filters" id="filters" role="group" aria-label="סינון לפי קטגוריה"></div>
     <p class="status" id="status" aria-live="polite"></p>
     <div id="board" class="masonry"></div>
@@ -272,9 +279,10 @@ const params = new URLSearchParams(location.search);
 const SID = (params.get('s') || '').trim();
 const TITLE = (params.get('t') || '').trim().slice(0, 40) || 'הלוח שלנו';
 const VALID_SID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
-const PLAIN = params.get('n') === '1';                        // בלי לוגו ובלי שם לומדות
+let PLAIN = params.get('n') === '1';                        // בלי לוגו ובלי שם לומדות
 const BOARD = (params.get('b') || '').trim().slice(0, 30);   // לשונית בגיליון. ריק = הלוח הראשי
 const SCRIPT_URL = VALID_SID ? 'https://script.google.com/macros/s/' + SID + '/exec' : '';
+if (VALID_SID || PLAIN) document.getElementById('brandLogo').hidden = true;   // הלוגו מופיע רק אחרי שברור שזה לוח של סדנה
 const READ_URL = () => SCRIPT_URL + '?t=' + Date.now() + (BOARD ? '&board=' + encodeURIComponent(BOARD) : '');
 
 const $ = id => document.getElementById(id);
@@ -299,8 +307,7 @@ function showConnect() {
     const m = /\/macros\/s\/([A-Za-z0-9_-]{20,200})\/exec/.exec(url);
     if (!m) { err.textContent = 'לא זיהינו כתובת פריסה. היא צריכה להתחיל ב-https://script.google.com/macros/s/ ולהסתיים ב-/exec.'; return; }
     const t = $('cTitle').value.trim().slice(0, 40);
-    if ($('cNew').checked && !t) { err.textContent = 'ללוח נוסף צריך שם. כתבו שם בשדה "שם הלוח".'; return; }
-    const link = location.origin + location.pathname + '?s=' + m[1] + (t ? '&t=' + encodeURIComponent(t) : '') + ($('cNew').checked ? '&b=' + encodeURIComponent(t) : '') + ($('cPlain').checked ? '&n=1' : '');
+    const link = location.origin + location.pathname + '?s=' + m[1] + (t ? '&t=' + encodeURIComponent(t) : '');
     $('cLink').value = link; $('cOpen').href = link; $('cResult').hidden = false;
   });
   $('cCopy').addEventListener('click', async () => {
@@ -453,6 +460,10 @@ async function showBoard() {
     const data = await r.json();
     if (!data || !data.ok) throw new Error('bad');
     if (typeof data.autoApprove === 'boolean') AUTO_APPROVE = data.autoApprove;
+    if (Array.isArray(data.boards)) {                 // גיליון עם כמה לוחות: לוח אישי, בלי לוגו
+      PLAIN = true; const lg = $('brandLogo'); if (lg) lg.remove(); document.title = TITLE;
+      setupBoards(data.boards);
+    } else if (!PLAIN) $('brandLogo').hidden = false;
     if (typeof data.autoApproveComments === 'boolean') AUTO_APPROVE_COMMENTS = data.autoApproveComments;
     posts = (data.posts || []).filter(p => p && typeof p.title === 'string');
     lastSig = sigOf(posts);
@@ -519,6 +530,37 @@ form.addEventListener('submit', async e => {
   } catch (x) { err.textContent = 'השליחה נכשלה. בדקו חיבור לאינטרנט ונסו שוב.'; }
   finally { btn.disabled = false; btn.textContent = 'שליחה ללוח'; }
 });
+// ===== כמה לוחות בגיליון אחד (רק בקישור בלי לוגו, ורק עם קוד שמחזיר רשימת לוחות) =====
+function boardLink(name) {
+  return location.origin + location.pathname + '?s=' + SID + '&t=' + encodeURIComponent(name) + '&b=' + encodeURIComponent(name) + '&n=1';
+}
+function setupBoards(list) {
+  const pick = $('boardPick'), cur = BOARD || 'פוסטים';
+  pick.textContent = '';
+  const names = list.includes(cur) ? list : list.concat(cur);
+  names.forEach(n => {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n === 'פוסטים' ? 'הלוח הראשי' : n; o.selected = n === cur;
+    pick.appendChild(o);
+  });
+  pick.hidden = names.length < 2;
+  $('newBoardBtn').hidden = false;
+}
+$('boardPick').addEventListener('change', e => {
+  const n = e.target.value;
+  location.href = n === 'פוסטים'
+    ? location.origin + location.pathname + '?s=' + SID + '&n=1'
+    : boardLink(n);
+});
+$('newBoardBtn').addEventListener('click', () => { const f = $('newBoardForm'); f.hidden = !f.hidden; if (!f.hidden) $('nbName').focus(); });
+$('newBoardForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('nbName').value.replace(/[^֐-׿A-Za-z0-9 _\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  if (!n) { $('nbErr').textContent = 'כתבו שם ללוח, באותיות או במספרים.'; return; }
+  if (n === 'תגובות') { $('nbErr').textContent = 'השם הזה תפוס. בחרו שם אחר.'; return; }
+  location.href = boardLink(n);
+});
+
 $('copyLink').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(location.href); $('status').textContent = 'הקישור ללוח הועתק.'; }
   catch (x) { $('status').textContent = 'אפשר להעתיק את הקישור משורת הכתובת בדפדפן.'; }
