@@ -145,7 +145,7 @@ textarea { min-height: 110px; resize: vertical; }
 <header class="top">
   <div class="wrap">
     <span class="brand">
-      <img src="assets/lomdot-logo-no-tagline.png" alt="לומדות" onerror="this.style.display='none'">
+      <img id="brandLogo" src="assets/lomdot-logo-no-tagline.png" alt="לומדות" onerror="this.style.display='none'">
       <span id="brandName">לוח שיתופי</span>
     </span>
   </div>
@@ -171,6 +171,10 @@ textarea { min-height: 110px; resize: vertical; }
       <div class="f">
         <label for="cTitle">שם הלוח <small>(אופציונלי)</small></label>
         <input type="text" id="cTitle" maxlength="40" placeholder="למשל: כיתה ג">
+      </div>
+      <div class="f">
+        <label><input type="checkbox" id="cPlain"> בלי הלוגו של לומדות</label>
+        <label><input type="checkbox" id="cNew"> לוח נוסף באותו גיליון <small>(נוצרת לשונית חדשה בשם הלוח. צריך את גרסת הקוד שתומכת בכמה לוחות)</small></label>
       </div>
       <p class="err" id="cErr" role="alert"></p>
       <button class="lm-btn" type="submit">יצירת קישור</button>
@@ -260,15 +264,18 @@ textarea { min-height: 110px; resize: vertical; }
 /* ===== הגדרות =====
    הדף עובד לכל גיליון: הכתובת קובעת לאיזה גיליון הוא מתחבר.
    קישור ללוח נראה כך:  ?s=מזהה-הפריסה&t=שם-הלוח */
-const AUTO_APPROVE = false;          // חייב להתאים ל-Code.gs
-const AUTO_APPROVE_COMMENTS = false; // חייב להתאים ל-Code.gs
+let AUTO_APPROVE = false;            // מתעדכן מהגיליון אם הקוד שולח autoApprove
+let AUTO_APPROVE_COMMENTS = false;
 const CATEGORIES = ['רעיון', 'פוסטר', 'שאלה', 'טיפ', 'אחר'];   // חייב להתאים ל-Code.gs
 const LIMITS = { maxDim: 1200, maxBytes: 1400000 };
 const params = new URLSearchParams(location.search);
 const SID = (params.get('s') || '').trim();
 const TITLE = (params.get('t') || '').trim().slice(0, 40) || 'הלוח שלנו';
 const VALID_SID = /^[A-Za-z0-9_-]{20,200}$/.test(SID);
+const PLAIN = params.get('n') === '1';                        // בלי לוגו ובלי שם לומדות
+const BOARD = (params.get('b') || '').trim().slice(0, 30);   // לשונית בגיליון. ריק = הלוח הראשי
 const SCRIPT_URL = VALID_SID ? 'https://script.google.com/macros/s/' + SID + '/exec' : '';
+const READ_URL = () => SCRIPT_URL + '?t=' + Date.now() + (BOARD ? '&board=' + encodeURIComponent(BOARD) : '');
 
 const $ = id => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -292,7 +299,8 @@ function showConnect() {
     const m = /\/macros\/s\/([A-Za-z0-9_-]{20,200})\/exec/.exec(url);
     if (!m) { err.textContent = 'לא זיהינו כתובת פריסה. היא צריכה להתחיל ב-https://script.google.com/macros/s/ ולהסתיים ב-/exec.'; return; }
     const t = $('cTitle').value.trim().slice(0, 40);
-    const link = location.origin + location.pathname + '?s=' + m[1] + (t ? '&t=' + encodeURIComponent(t) : '');
+    if ($('cNew').checked && !t) { err.textContent = 'ללוח נוסף צריך שם. כתבו שם בשדה "שם הלוח".'; return; }
+    const link = location.origin + location.pathname + '?s=' + m[1] + (t ? '&t=' + encodeURIComponent(t) : '') + ($('cNew').checked ? '&b=' + encodeURIComponent(t) : '') + ($('cPlain').checked ? '&n=1' : '');
     $('cLink').value = link; $('cOpen').href = link; $('cResult').hidden = false;
   });
   $('cCopy').addEventListener('click', async () => {
@@ -416,7 +424,7 @@ function userIsBusy() {
 async function refreshBoard() {
   if (userIsBusy()) return;
   try {
-    const r = await fetch(SCRIPT_URL + '?t=' + Date.now());
+    const r = await fetch(READ_URL());
     const data = await r.json();
     if (!data || !data.ok) return;
     const fresh = (data.posts || []).filter(p => p && typeof p.title === 'string');
@@ -434,15 +442,18 @@ function startAutoRefresh() {
 
 async function showBoard() {
   $('boardView').hidden = false;
-  $('boardTitle').textContent = TITLE; $('brandName').textContent = TITLE; document.title = TITLE + ' | לומדות';
+  $('boardTitle').textContent = TITLE; $('brandName').textContent = TITLE; document.title = PLAIN ? TITLE : TITLE + ' | לומדות';
+  if (PLAIN) $('brandLogo').remove();
   renderFilters();
   const b = $('board'); b.textContent = ''; b.className = 'skeleton';
   for (let i = 0; i < 6; i++) b.appendChild(document.createElement('div'));
   $('status').textContent = 'טוענים את הלוח...';
   try {
-    const r = await fetch(SCRIPT_URL + '?t=' + Date.now());
+    const r = await fetch(READ_URL());
     const data = await r.json();
     if (!data || !data.ok) throw new Error('bad');
+    if (typeof data.autoApprove === 'boolean') AUTO_APPROVE = data.autoApprove;
+    if (typeof data.autoApproveComments === 'boolean') AUTO_APPROVE_COMMENTS = data.autoApproveComments;
     posts = (data.posts || []).filter(p => p && typeof p.title === 'string');
     lastSig = sigOf(posts);
     renderBoard();
@@ -501,7 +512,7 @@ form.addEventListener('submit', async e => {
   try {
     // no-cors: הדפדפן לא מאפשר לקרוא את התשובה, לכן הכרטיסייה מוצגת מיד
     await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ title, text, name, category: entry.category, imageBase64: imageData, consent: true, website: '' }) });
+      body: JSON.stringify({ title, text, name, category: entry.category, imageBase64: imageData, consent: true, website: '', board: BOARD }) });
     store('lm_name', name);
     local.unshift(entry); dlg.close(); renderBoard();
     $('status').textContent = AUTO_APPROVE ? 'הכרטיסייה נשלחה ונשמרה בלוח.' : 'הכרטיסייה נשלחה. היא תוצג לכולן ולכולם אחרי אישור.';
